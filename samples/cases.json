@@ -1,0 +1,215 @@
+[
+  {
+    "title": "A forwarded request",
+    "explanation": "The bucket of the catalogue holds 20 tokens, and this request takes one.",
+    "steps": [
+      {
+        "request": "GET /api/catalogue",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 200,
+          "headers": {
+            "x-ratelimit-limit": "20",
+            "x-ratelimit-remaining": "19"
+          },
+          "body": {
+            "items": [
+              "bolt",
+              "nut",
+              "washer"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "The fourth report within a minute",
+    "explanation": "The limit is 3 per 60 seconds.",
+    "steps": [
+      {
+        "request": "GET /api/reports",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 200,
+          "headers": {
+            "x-ratelimit-limit": "3",
+            "x-ratelimit-remaining": "2"
+          }
+        }
+      },
+      {
+        "request": "GET /api/reports",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "repeat": 3,
+        "expect": {
+          "statuses": [
+            200,
+            200,
+            429
+          ]
+        }
+      },
+      {
+        "request": "GET /api/reports",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 429,
+          "headers": {
+            "retry-after": "60"
+          },
+          "body": {
+            "error": {
+              "code": "RATE_LIMITED",
+              "details": {
+                "retryAfter": 60
+              }
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Clients have separate limits",
+    "explanation": "web has used up its limit. partner has not, and its limit is 10.",
+    "steps": [
+      {
+        "request": "GET /api/reports",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "repeat": 4,
+        "expect": {
+          "statuses": [
+            200,
+            200,
+            200,
+            429
+          ]
+        }
+      },
+      {
+        "request": "GET /api/reports",
+        "headers": {
+          "X-API-Key": "partner-key"
+        },
+        "expect": {
+          "status": 200,
+          "headers": {
+            "x-ratelimit-limit": "10",
+            "x-ratelimit-remaining": "9"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "The most specific route is used",
+    "explanation": "Search has its own limit of 5.",
+    "steps": [
+      {
+        "request": "GET /api/catalogue/search?q=bolt",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 200,
+          "headers": {
+            "x-ratelimit-limit": "5",
+            "x-ratelimit-remaining": "4"
+          },
+          "body": {
+            "items": [
+              "bolt"
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A similar path is not a match",
+    "explanation": "/reports covers /reports/2025, but not /reports-old.",
+    "steps": [
+      {
+        "request": "GET /api/reports/2025",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 200
+        }
+      },
+      {
+        "request": "GET /api/reports-old",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 404,
+          "body": {
+            "error": {
+              "code": "ROUTE_NOT_FOUND"
+            }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "API keys",
+    "explanation": "A missing key, a deactivated key and a good key.",
+    "steps": [
+      {
+        "request": "GET /api/catalogue",
+        "expect": {
+          "status": 401,
+          "body": {
+            "error": {
+              "code": "UNAUTHORIZED"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/catalogue",
+        "headers": {
+          "X-API-Key": "old-key"
+        },
+        "expect": {
+          "status": 403,
+          "body": {
+            "error": {
+              "code": "FORBIDDEN"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/catalogue",
+        "headers": {
+          "X-API-Key": "web-key"
+        },
+        "expect": {
+          "status": 200,
+          "body": {
+            "items": [
+              "bolt",
+              "nut",
+              "washer"
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
